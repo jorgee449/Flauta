@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Flauta</title>
+<meta name="description" content="Flauta travesera: sopla al micrófono y toca las llaves.">
+<meta name="theme-color" content="#101a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flauta">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+/* Layout: one screen, no scroll. Note display on top, the flute in the middle
+   (vertical in portrait, horizontal in landscape), controls at the bottom. */
+:root{
+  --bg:#101a2e; --bg2:#172544; --fg:#eef2fb; --muted:#93a1c0; --line:#2a3a5f;
+  --silver1:#f4f6fa; --silver2:#c5ccd8; --silver3:#8d97a8;
+  --gold:#f2c14e; --gold2:#d79b1c; --pressed:#2b7cff; --ok:#3ccf82; --warn:#ff8a5c;
+  --display:"Fraunces",Georgia,serif; --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden}
+body{font-family:var(--body);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+
+.app{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:8px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px}
+
+/* top: note + breath meter */
+.top{display:flex;align-items:center;gap:16px}
+.note{min-width:118px}
+.note b{display:block;font-family:var(--display);font-weight:900;font-size:44px;line-height:1;letter-spacing:-.01em;transition:color .1s}
+.note small{display:block;color:var(--muted);font-weight:800;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
+.note.on b{color:var(--gold)}
+.meterwrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.meterwrap span{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between}
+.meter{position:relative;height:14px;border-radius:999px;background:var(--line);overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--ok),var(--gold) 70%,var(--warn));border-radius:999px;transition:width .05s linear}
+.meter em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg);opacity:.8}
+.meter em.oct{background:var(--warn)}
+
+/* flute */
+.stage{position:relative;min-height:0;display:grid;place-items:center;touch-action:none}
+.flute{position:relative;display:flex;align-items:center;justify-content:space-between;
+  border-radius:999px;background:linear-gradient(90deg,var(--silver3),var(--silver1) 35%,var(--silver2) 60%,var(--silver3));
+  box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.35)}
+.seg{position:relative;display:flex;align-items:center;justify-content:center}
+.head{display:flex;align-items:center;justify-content:center;gap:6px}
+.emb{width:26px;height:16px;border-radius:50%;background:#1d2433;box-shadow:inset 0 2px 3px rgba(0,0,0,.8),0 0 0 4px rgba(0,0,0,.08)}
+.crown{border-radius:6px;background:linear-gradient(90deg,var(--silver3),var(--silver1),var(--silver3))}
+.joint{background:rgba(0,0,0,.18)}
+.key{position:relative;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#4b5568;
+  background:radial-gradient(circle at 35% 30%,#fff,var(--silver2) 60%,var(--silver3));
+  box-shadow:0 3px 6px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.5);transition:transform .05s, background .05s}
+.key::after{content:"";position:absolute;inset:30%;border-radius:50%;background:#1d2433;box-shadow:inset 0 2px 3px rgba(0,0,0,.8);opacity:.9}
+.key.down{transform:scale(.92);background:radial-gradient(circle at 35% 30%,#8fb8ff,var(--pressed) 65%,#1a52b8);color:#fff}
+.key.down::after{opacity:0}
+.key span{position:relative;z-index:1}
+.side{position:absolute;border-radius:12px;width:38px;height:30px;font-size:11px}
+.side::after{display:none}
+.side span{font-size:11px;color:#3a4458}
+.side.down span{color:#fff}
+.lbl{position:absolute;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+
+/* portrait: vertical flute */
+@media (orientation:portrait){
+  .flute{flex-direction:column;width:96px;height:100%;max-height:640px;padding:14px 0 18px;
+    background:linear-gradient(90deg,var(--silver3),var(--silver1) 35%,var(--silver2) 60%,var(--silver3))}
+  .head{flex-direction:column}
+  .crown{width:70px;height:10px}
+  .joint{width:100%;height:3px}
+  .key{width:clamp(48px,7.2vh,64px);height:clamp(48px,7.2vh,64px)}
+  .side.r{left:calc(100% + 10px)} .side.l{right:calc(100% + 10px)}
+  .side.r::before{content:"";position:absolute;right:100%;top:50%;width:14px;height:4px;background:var(--silver3)}
+  .side.l::before{content:"";position:absolute;left:100%;top:50%;width:14px;height:4px;background:var(--silver3)}
+  .lbl.hand{right:calc(100% + 66px);writing-mode:vertical-rl;transform:rotate(180deg)}
+  .lbl.blow{top:-2px;left:calc(100% + 14px)}
+}
+/* landscape: horizontal flute */
+@media (orientation:landscape){
+  .flute{flex-direction:row;height:96px;width:100%;max-width:980px;padding:0 18px 0 14px;
+    background:linear-gradient(180deg,var(--silver3),var(--silver1) 35%,var(--silver2) 60%,var(--silver3))}
+  .crown{height:70px;width:10px}
+  .joint{height:100%;width:3px}
+  .key{width:clamp(46px,11vh,62px);height:clamp(46px,11vh,62px)}
+  .side.r{top:calc(100% + 10px)} .side.l{bottom:calc(100% + 10px)}
+  .side{width:30px;height:38px}
+  .side.r::before{content:"";position:absolute;bottom:100%;left:50%;width:4px;height:14px;background:var(--silver3)}
+  .side.l::before{content:"";position:absolute;top:100%;left:50%;width:4px;height:14px;background:var(--silver3)}
+  .lbl.hand{top:calc(100% + 56px)}
+  .lbl.blow{bottom:calc(100% + 8px)}
+  .note b{font-size:36px}
+}
+
+/* bottom controls */
+.bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font-weight:800;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--gold);color:#1b1b1b;border-color:var(--gold)}
+.chip svg{width:18px;height:18px}
+.blowbtn{background:var(--pressed);border-color:var(--pressed)}
+
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,10,20,.78);backdrop-filter:blur(6px);
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.card{width:100%;max-width:440px;max-height:100%;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:14px;user-select:text;-webkit-user-select:text}
+.card h1,.card h2{font-family:var(--display);font-weight:900;margin:0;line-height:1.1}
+.card h1{font-size:34px}.card h2{font-size:24px}
+.card p{margin:0;color:var(--muted);line-height:1.45}
+.card ol{margin:0;padding-left:20px;color:var(--muted);line-height:1.5}
+.card ol b{color:var(--fg)}
+.big{padding:16px;border-radius:16px;background:var(--gold);color:#1b1b1b;font-weight:900;font-size:18px}
+.ghost{padding:12px;border-radius:14px;border:1px solid var(--line);font-weight:800}
+.row{display:flex;flex-direction:column;gap:6px}
+.row label{font-weight:800;display:flex;justify-content:space-between}
+.row small{color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.err{color:var(--warn);font-weight:700}
+
+/* fingering chart */
+.chart{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.fg{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--bg);border:1px solid var(--line);text-align:left}
+.fg b{font-family:var(--display);font-size:20px;min-width:44px}
+.mini{display:flex;flex-direction:column;align-items:center;gap:3px}
+.mini i{width:10px;height:10px;border-radius:50%;border:2px solid var(--silver2)}
+.mini i.on{background:var(--pressed);border-color:var(--pressed)}
+.mini i.s{width:8px;height:8px;border-radius:3px}
+.mini hr{width:14px;border:0;border-top:2px solid var(--line);margin:1px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="note" id="note"><b id="noteName">—</b><small id="noteSub">Tapa llaves y sopla</small></div>
+    <div class="meterwrap">
+      <span><span>Soplido</span><span id="octLbl"></span></span>
+      <div class="meter"><i id="meter"></i><em id="mThr"></em><em class="oct" id="mOct"></em></div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="flute" id="flute">
+      <div class="head">
+        <span class="crown"></span>
+        <span class="emb"></span>
+        <span class="lbl blow">Boquilla</span>
+      </div>
+      <span class="joint"></span>
+      <div class="seg"><button class="key" data-k="L1"><span>1</span></button><button class="key side l" data-k="T" aria-label="Pulgar"><span>P</span></button><span class="lbl hand">Mano izquierda</span></div>
+      <div class="seg"><button class="key" data-k="L2"><span>2</span></button></div>
+      <div class="seg"><button class="key" data-k="L3"><span>3</span></button><button class="key side r" data-k="GS" aria-label="Llave de sol sostenido"><span>Sol#</span></button></div>
+      <div class="seg"><button class="key" data-k="R1"><span>1</span></button><span class="lbl hand">Mano derecha</span></div>
+      <div class="seg"><button class="key" data-k="R2"><span>2</span></button></div>
+      <div class="seg"><button class="key" data-k="R3"><span>3</span></button><button class="key side r" data-k="DS" aria-label="Llave de re sostenido"><span>Re#</span></button></div>
+      <span class="joint"></span>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button class="chip" id="modeBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Fijar llaves</button>
+    <button class="chip" id="chartBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Posiciones</button>
+    <button class="chip" id="setBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/></svg>Ajustes</button>
+    <button class="chip blowbtn" id="blowBtn" hidden>Mantén para soplar</button>
+  </div>
+</div>
+
+<!-- start screen -->
+<div class="ov" id="start">
+  <div class="card">
+    <h1>Flauta</h1>
+    <p>Una flauta travesera de verdad en tu móvil: soplas al micrófono y la nota depende de las llaves que tapes.</p>
+    <ol>
+      <li><b>Sopla hacia el micrófono</b>, en la parte de abajo del móvil, como si fuera la boquilla.</li>
+      <li><b>Tapa las llaves</b> con los dedos para elegir la nota. En «Posiciones» tienes todas.</li>
+      <li><b>Sopla más fuerte</b> para subir a la octava alta, como en una flauta real.</li>
+    </ol>
+    <button class="big" id="go">Empezar a tocar</button>
+    <p id="startErr" class="err" hidden></p>
+    <p style="font-size:13px">Te pedirá permiso para usar el micrófono. El sonido no se graba ni sale del móvil.</p>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="ov" id="settings" hidden>
+  <div class="card">
+    <h2>Ajustes</h2>
+    <div class="row"><label for="sens">Sensibilidad <span id="sensV"></span></label><input type="range" id="sens" min="1" max="10" step="1"><small>Súbela si tienes que soplar muy fuerte para que suene. Bájala si suena sola.</small></div>
+    <div class="row"><label for="oct">Fuerza para la octava alta <span id="octV"></span></label><input type="range" id="oct" min="1" max="10" step="1"><small>Cuánto más fuerte hay que soplar para subir de octava. Al máximo, no sube nunca.</small></div>
+    <div class="row"><label for="vol">Volumen <span id="volV"></span></label><input type="range" id="vol" min="0" max="10" step="1"></div>
+    <button class="ghost" id="recal">Volver a medir el ruido de la habitación</button>
+    <button class="big" id="setClose">Listo</button>
+  </div>
+</div>
+
+<!-- fingering chart -->
+<div class="ov" id="chartOv" hidden>
+  <div class="card" style="max-width:640px">
+    <h2>Posiciones</h2>
+    <p>Azul = llave tapada. Toca una nota para ponerla en la flauta. Con un soplido fuerte, cada posición suena una octava más alta.</p>
+    <div class="chart" id="chart"></div>
+    <button class="big" id="chartClose">Cerrar</button>
+  </div>
+</div>
+
+<script>
+/* ---------- fingerings (Boehm flute, simplified) ----------
+   Keys: T thumb, L1 L2 L3 left hand, GS G# key, R1 R2 R3 right hand, DS D# (pinky) key.
+   MIDI: 62 = D4. A strong blow adds an octave. */
+const KEYS = ['T','L1','L2','L3','GS','R1','R2','R3','DS'];
+const F = [
+  [62, ['T','L1','L2','L3','R1','R2','R3']],
+  [63, ['T','L1','L2','L3','R1','R2','R3','DS']],
+  [64, ['T','L1','L2','L3','R1','R2','DS']],
+  [65, ['T','L1','L2','L3','R1','DS']],
+  [66, ['T','L1','L2','L3','R3','DS']],
+  [67, ['T','L1','L2','L3','DS']],
+  [68, ['T','L1','L2','L3','GS','DS']],
+  [69, ['T','L1','L2','DS']],
+  [70, ['T','L1','R1','DS']],
+  [71, ['T','L1','DS']],
+  [72, ['L1','DS']],
+  [73, ['DS']],
+  [74, ['T','L2','L3','R1','R2','R3']],
+  [75, ['T','L2','L3','R1','R2','R3','DS']],
+];
+const NAMES = ['Do','Do#','Re','Mib','Mi','Fa','Fa#','Sol','Sol#','La','Sib','Si'];
+const EN = ['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+const keyStr = set => KEYS.filter(k=>set.has(k)).join(',');
+const EXACT = new Map(F.map(([m,ks])=>[keyStr(new Set(ks)), m]));
+const MAIN = ['T','L1','L2','L3','R1','R2','R3'];
+const mainStr = set => MAIN.filter(k=>set.has(k)).join(',');
+const LOOSE = new Map(); F.forEach(([m,ks])=>{ const s=mainStr(new Set(ks)); if(!LOOSE.has(s)) LOOSE.set(s,m); });
+function noteFor(set){
+  const e = EXACT.get(keyStr(set)); if(e!==undefined) return e;
+  const l = LOOSE.get(mainStr(set)); if(l!==undefined) return l;
+  // otherwise the first open hole from the top decides, like on a real tube
+  const order = ['L1','L2','L3','R1','R2','R3'];
+  const i = order.findIndex(k=>!set.has(k));
+  return [73, set.has('T')?71:72, 69, 67, 65, 64, 62][i<0?6:i];
+}
+const freq = m => 440*Math.pow(2,(m-69)/12);
+const label = m => ({es:NAMES[m%12], en:EN[m%12]+(Math.floor(m/12)-1)});
+
+/* ---------- settings ---------- */
+const $ = s=>document.querySelector(s);
+let CFG = {sens:6, oct:6, vol:8, toggle:false};
+try{ Object.assign(CFG, JSON.parse(localStorage.getItem('flauta-cfg')||'{}')); }catch(e){}
+const saveCfg = ()=>{ try{ localStorage.setItem('flauta-cfg', JSON.stringify(CFG)); }catch(e){} };
+
+/* ---------- keys / touch ---------- */
+const pressed = new Set();
+const keyEls = [...document.querySelectorAll('.key')];
+function setKey(k, on){ on?pressed.add(k):pressed.delete(k); document.querySelectorAll(`.key[data-k="${k}"]`).forEach(b=>b.classList.toggle('down',on)); update(); }
+const owners = new Map(); // pointerId -> key
+keyEls.forEach(b=>{
+  b.addEventListener('pointerdown', e=>{
+    e.preventDefault(); const k=b.dataset.k;
+    if(CFG.toggle){ setKey(k, !pressed.has(k)); return; }
+    owners.set(e.pointerId, k); setKey(k, true);
+  });
+  b.addEventListener('contextmenu', e=>e.preventDefault());
+});
+function releasePointer(e){ const k=owners.get(e.pointerId); if(k===undefined) return; owners.delete(e.pointerId);
+  if(![...owners.values()].includes(k)) setKey(k,false); }
+['pointerup','pointercancel'].forEach(t=>window.addEventListener(t, releasePointer));
+// a finger sliding off a key releases it (hold mode)
+window.addEventListener('pointermove', e=>{
+  if(CFG.toggle || !owners.has(e.pointerId)) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY); const kb = el && el.closest('.key');
+  const k = owners.get(e.pointerId);
+  if(!kb || kb.dataset.k!==k){ releasePointer(e); if(kb){ owners.set(e.pointerId, kb.dataset.k); setKey(kb.dataset.k,true); } }
+});
+$('#stage').addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
+
+$('#modeBtn').onclick = ()=>{ CFG.toggle=!CFG.toggle; saveCfg(); syncMode(); };
+function syncMode(){ $('#modeBtn').setAttribute('aria-pressed', CFG.toggle); if(!CFG.toggle){ [...pressed].forEach(k=>setKey(k,false)); owners.clear(); } }
+
+/* ---------- audio: flute voice ---------- */
+let ac, master, osc, oscGain, noiseGain, noiseFilt, lfo, lfoGain, analyser, micBuf;
+let floorDb = -70, level = -100, smooth = 0, blowing = false, overblow = false, manualBlow = false, haveMic = false;
+let calibrating = 0, calSamples = [], overT = 0;
+
+function buildVoice(){
+  ac = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  master = ac.createGain(); master.gain.value = CFG.vol/10; master.connect(ac.destination);
+  // tone: strong fundamental with a few soft harmonics
+  const real = new Float32Array([0,0,0,0,0,0,0]), imag = new Float32Array([0,1,.32,.12,.06,.03,.015]);
+  osc = ac.createOscillator(); osc.setPeriodicWave(ac.createPeriodicWave(real, imag));
+  oscGain = ac.createGain(); oscGain.gain.value = 0;
+  // gentle low-pass keeps it round
+  const tone = ac.createBiquadFilter(); tone.type='lowpass'; tone.frequency.value=4200; tone.Q.value=.3;
+  osc.connect(oscGain).connect(tone).connect(master);
+  // breath noise around the note
+  const nb = ac.createBuffer(1, ac.sampleRate*2, ac.sampleRate), d = nb.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  const noise = ac.createBufferSource(); noise.buffer=nb; noise.loop=true;
+  noiseFilt = ac.createBiquadFilter(); noiseFilt.type='bandpass'; noiseFilt.Q.value=1.2;
+  noiseGain = ac.createGain(); noiseGain.gain.value=0;
+  noise.connect(noiseFilt).connect(noiseGain).connect(master);
+  // vibrato
+  lfo = ac.createOscillator(); lfo.frequency.value=5.2; lfoGain = ac.createGain(); lfoGain.gain.value=0;
+  lfo.connect(lfoGain).connect(osc.detune);
+  osc.start(); noise.start(); lfo.start();
+}
+
+async function startMic(){
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:false, autoGainControl:false}});
+  const src = ac.createMediaStreamSource(stream);
+  // breath on a mic is mostly low rumble; two low-pass stages keep the flute's own notes out
+  const lp1 = ac.createBiquadFilter(); lp1.type='lowpass'; lp1.frequency.value=180;
+  const lp2 = ac.createBiquadFilter(); lp2.type='lowpass'; lp2.frequency.value=180;
+  analyser = ac.createAnalyser(); analyser.fftSize=1024; micBuf = new Float32Array(analyser.fftSize);
+  src.connect(lp1).connect(lp2).connect(analyser);
+  haveMic = true; calibrate();
+}
+function calibrate(){ calibrating = performance.now()+1200; calSamples=[]; $('#noteSub').textContent='Midiendo el ruido… no soples'; }
+
+/* thresholds in dB above the room's noise floor */
+const thrDb = ()=> floorDb + (22 - CFG.sens*1.8);
+const octDb = ()=> thrDb() + (CFG.oct>=10 ? 999 : 4 + CFG.oct*2.4);
+const fullDb = ()=> thrDb() + 22;
+
+let curMidi = null;
+function update(){
+  const base = noteFor(pressed);
+  const m = base + (overblow?12:0);
+  const l = label(m);
+  $('#noteName').textContent = l.es;
+  if(!calibrating) $('#noteSub').textContent = l.en + (overblow?' · octava alta':'');
+  $('#note').classList.toggle('on', blowing);
+  if(ac){
+    const f = freq(m), t = ac.currentTime;
+    osc.frequency.setTargetAtTime(f, t, curMidi===null?0.001:0.012);
+    noiseFilt.frequency.setTargetAtTime(f*2, t, 0.02);
+    curMidi = m;
+  }
+}
+
+function loop(){
+  const now = performance.now();
+  if(haveMic){
+    analyser.getFloatTimeDomainData(micBuf);
+    let s=0; for(let i=0;i<micBuf.length;i++) s+=micBuf[i]*micBuf[i];
+    level = 10*Math.log10(s/micBuf.length + 1e-12);
+    if(calibrating){
+      calSamples.push(level);
+      if(now>calibrating){ calSamples.sort((a,b)=>a-b); floorDb = Math.max(-95, calSamples[Math.floor(calSamples.length*.6)]||-80); calibrating=0; update(); }
+    }
+  }
+  // 0..1 breath strength
+  let target = 0;
+  if(manualBlow) target = .75;
+  else if(haveMic && !calibrating && level > thrDb()) target = Math.min(1, (level-thrDb())/(fullDb()-thrDb()));
+  smooth += (target-smooth) * (target>smooth ? .45 : .18);
+  const wasBlowing = blowing, wasOver = overblow;
+  blowing = smooth > .02;
+  // a margin (hysteresis) and a short delay keep the octave from flickering
+  const canOver = haveMic && !manualBlow && !calibrating;
+  const wantOver = canOver && (overblow ? level > octDb()-5 : level > octDb());
+  if(wantOver!==overblow){ if(!overT) overT = now; if(now-overT > (wantOver?70:110)){ overblow = wantOver; overT = 0; } } else overT = 0;
+  if(blowing!==wasBlowing || overblow!==wasOver) update();
+  if(ac){
+    const t = ac.currentTime, a = blowing ? Math.pow(smooth,.7) : 0;
+    oscGain.gain.setTargetAtTime(a*.55, t, .02);
+    noiseGain.gain.setTargetAtTime(blowing ? .05 + a*.07 : 0, t, .03);
+    lfoGain.gain.setTargetAtTime(blowing ? 9 : 0, t, .35);
+  }
+  // meter
+  const lo = floorDb, hi = floorDb + 45, pct = v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
+  $('#meter').style.width = (manualBlow?70:pct(level))+'%';
+  $('#mThr').style.left = pct(thrDb())+'%';
+  const oc = octDb(); $('#mOct').hidden = oc>900; $('#mOct').style.left = pct(oc)+'%';
+  $('#octLbl').textContent = overblow ? 'Octava alta' : (blowing ? 'Sonando' : '');
+  requestAnimationFrame(loop);
+}
+
+/* ---------- start ---------- */
+$('#go').onclick = async ()=>{
+  try{ buildVoice(); await ac.resume(); }catch(e){}
+  try{ await startMic(); }
+  catch(e){
+    $('#blowBtn').hidden = false;
+    $('#noteSub').textContent = 'Sin micrófono: usa el botón azul';
+  }
+  $('#start').hidden = true;
+  update(); requestAnimationFrame(loop);
+};
+// fallback when there is no microphone
+const blowBtn = $('#blowBtn');
+blowBtn.addEventListener('pointerdown', e=>{ e.preventDefault(); manualBlow=true; });
+['pointerup','pointercancel','pointerleave'].forEach(t=>blowBtn.addEventListener(t, ()=>{ manualBlow=false; }));
+
+/* ---------- settings ---------- */
+function bindRange(id, key, fmt){
+  const el=$('#'+id), out=$('#'+id+'V'); el.value=CFG[key]; out.textContent=fmt(CFG[key]);
+  el.oninput=()=>{ CFG[key]=+el.value; out.textContent=fmt(CFG[key]); saveCfg(); if(key==='vol'&&master) master.gain.setTargetAtTime(CFG.vol/10, ac.currentTime, .05); };
+}
+bindRange('sens','sens',v=>v);
+bindRange('oct','oct',v=>v>=10?'nunca':v);
+bindRange('vol','vol',v=>v*10+'%');
+$('#setBtn').onclick=()=>{ $('#settings').hidden=false; };
+$('#setClose').onclick=()=>{ $('#settings').hidden=true; };
+$('#recal').onclick=()=>{ $('#settings').hidden=true; if(haveMic) calibrate(); };
+
+/* ---------- fingering chart ---------- */
+function mini(ks){
+  const s=new Set(ks), dot=(k,cls='')=>`<i class="${cls}${s.has(k)?' on':''}"></i>`;
+  return `<span class="mini">${dot('T','s')}${dot('L1')}${dot('L2')}${dot('L3')}${dot('GS','s')}<hr>${dot('R1')}${dot('R2')}${dot('R3')}${dot('DS','s')}</span>`;
+}
+$('#chart').innerHTML = F.map(([m,ks],i)=>{ const l=label(m); return `<button class="fg" data-i="${i}">${mini(ks)}<span><b>${l.es}</b><br><small style="color:var(--muted);font-weight:800">${l.en}</small></span></button>`; }).join('');
+$('#chart').addEventListener('click', e=>{
+  const b=e.target.closest('.fg'); if(!b) return;
+  const ks=new Set(F[+b.dataset.i][1]);
+  CFG.toggle=true; saveCfg(); syncMode();
+  KEYS.forEach(k=>setKey(k, ks.has(k)));
+  $('#chartOv').hidden=true;
+});
+$('#chartBtn').onclick=()=>{ $('#chartOv').hidden=false; };
+$('#chartClose').onclick=()=>{ $('#chartOv').hidden=true; };
+
+syncMode(); update();
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+</script>
+</body>
+</html>
